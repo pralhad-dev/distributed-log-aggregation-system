@@ -15,4 +15,6 @@ public interface LogService {
   GlobalApiResponse<List<LogResponse>> findByService(String serviceName);
 
   GlobalApiResponse<List<LogResponse>> findByLevel(String level);
+
+  GlobalApiResponse<List<LogResponse>> findByServiceAndLevel(String serviceName, String level);
 }

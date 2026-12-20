@@ -40,4 +40,11 @@ public class LogController {
     return new ResponseEntity<>(logService.findByLevel(level),HttpStatus.OK);
   }
 
+  @GetMapping("/filter")
+  public ResponseEntity<GlobalApiResponse<List<LogResponse>>> filterLogs(
+      @RequestParam String serviceName,
+      @RequestParam String level) {
+    return ResponseEntity.ok(logService.findByServiceAndLevel(serviceName, level));
+  }
+
 }
