@@ -5,7 +5,7 @@ import com.logplatform.common.dto.GlobalApiResponse;
 import com.logplatform.common.dto.LogRequest;
 import com.logplatform.common.dto.LogResponse;
 import com.logplatform.common.enums.ResponseStatus;
-import com.logplatform.common.exceptions.DataNotFoundException;
+import com.logplatform.common.enums.LogLevel;
 import com.logplatform.log.entity.LogEvent;
 import com.logplatform.log.repository.LogRepository;
 import com.logplatform.log.service.LogService;
@@ -36,13 +36,12 @@ public class LogSerciveImpl implements LogService {
     GlobalApiResponse<LogRequest> response = new GlobalApiResponse<>();
     logsValidate.validateLogs(logRequest);
 
-    //testing
     LogEvent logEvent = new LogEvent();
-    logEvent.setLevel(logRequest.level());
-    logEvent.setMessage(logRequest.message());
-    logEvent.setServiceName(logRequest.serviceName());
+    logEvent.setLevel(logRequest.level().trim().toUpperCase());
+    logEvent.setMessage(logRequest.message().trim());
+    logEvent.setServiceName(logRequest.serviceName().trim());
     logEvent.setCreatedAt(LocalDateTime.now());
-    logEvent.setTraceId(logRequest.traceId());
+    logEvent.setTraceId(logRequest.traceId().trim());
 
     logRepository.save(logEvent);
 
@@ -67,6 +66,7 @@ public class LogSerciveImpl implements LogService {
     response.setResponseCode(String.valueOf(HttpStatus.OK));
     response.setResponseMsg("Logs fetched Successfully");
     response.setResponseData(toDto);
+    response.setTotalRecords(toDto.size());
     response.setStatus(ResponseStatus.SUCCESS);
     return response;
   }
@@ -74,16 +74,17 @@ public class LogSerciveImpl implements LogService {
   @Override
   public GlobalApiResponse<List<LogResponse>> findByService(String serviceName) {
     GlobalApiResponse<List<LogResponse>> response = new GlobalApiResponse<>();
-    if (serviceName == null || serviceName.isEmpty()) {
+    if (serviceName == null || serviceName.isBlank()) {
       throw new IllegalArgumentException("Service name cannot be empty");
     }
 
-    List<LogEvent> logEvents = logRepository.findByServiceName(serviceName);
+    List<LogEvent> logEvents = logRepository.findByServiceName(serviceName.trim());
     List<LogResponse> toDto = logMapper.mapToDto(logEvents);
 
     response.setResponseCode(String.valueOf(HttpStatus.OK));
     response.setResponseMsg("Logs fetched Successfully");
     response.setResponseData(toDto);
+    response.setTotalRecords(toDto.size());
     response.setStatus(ResponseStatus.SUCCESS);
     return response;
   }
@@ -92,18 +93,52 @@ public class LogSerciveImpl implements LogService {
   public GlobalApiResponse<List<LogResponse>> findByLevel(String level) {
     GlobalApiResponse<List<LogResponse>> response = new GlobalApiResponse<>();
 
-    if (level == null || level.isEmpty()) {
+    if (level == null || level.isBlank()) {
       throw new IllegalArgumentException("level name cannot be empty");
     }
 
-    List<LogEvent> logEvents = logRepository.findByLevel(level);
+    String normalizedLevel = normalizeLevel(level);
+    List<LogEvent> logEvents = logRepository.findByLevel(normalizedLevel);
     List<LogResponse> toDto = logMapper.mapToDto(logEvents);
 
     response.setResponseCode(String.valueOf(HttpStatus.OK));
     response.setResponseMsg("Logs fetched Successfully");
     response.setResponseData(toDto);
+    response.setTotalRecords(toDto.size());
     response.setStatus(ResponseStatus.SUCCESS);
     return response;
+  }
+
+  @Override
+  public GlobalApiResponse<List<LogResponse>> findByServiceAndLevel(String serviceName, String level) {
+    if (serviceName == null || serviceName.isBlank()) {
+      throw new IllegalArgumentException("Service name cannot be empty");
+    }
+    if (level == null || level.isBlank()) {
+      throw new IllegalArgumentException("level name cannot be empty");
+    }
+
+    String normalizedService = serviceName.trim();
+    String normalizedLevel = normalizeLevel(level);
+    List<LogEvent> logEvents =
+        logRepository.findByServiceNameAndLevel(normalizedService, normalizedLevel);
+    List<LogResponse> toDto = logMapper.mapToDto(logEvents);
+
+    GlobalApiResponse<List<LogResponse>> response = new GlobalApiResponse<>();
+    response.setResponseCode(String.valueOf(HttpStatus.OK));
+    response.setResponseMsg("Logs fetched Successfully");
+    response.setResponseData(toDto);
+    response.setTotalRecords(toDto.size());
+    response.setStatus(ResponseStatus.SUCCESS);
+    return response;
+  }
+
+  private String normalizeLevel(String level) {
+    try {
+      return LogLevel.valueOf(level.trim().toUpperCase()).name();
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException("Unsupported log level: " + level);
+    }
   }
 
 }
